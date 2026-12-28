@@ -13,8 +13,8 @@ This project is licensed under [GPL-3.0](LICENSE). As required by the license, t
 
 ### Origin of the code
 
-- This project was forked from FolkFriend on 29 March 2026, from commit [`d1faa84`](https://github.com/TomWyllie/folkfriend/commit/d1faa842fde4b5383e542980efe94e548e4789b2) (5 December 2024). That version was published under [GPL-3.0](https://github.com/TomWyllie/folkfriend/blob/d1faa842fde4b5383e542980efe94e548e4789b2/LICENSE).
-- On 15 December 2026, FolkFriend [changed its license](https://github.com/TomWyllie/folkfriend/commit/e029e1f7dc04bab8d58daf48a3c88b53ccbc3ed7) to "All rights reserved". Later versions of FolkFriend are not covered by the license of this project.
+- This project was forked from FolkFriend on 29 March 2026, from commit [`d1faa84`](https://github.com/TomWyllie/folkfriend/commit/d1faa842fde4b5383e542980efe94e548e4789b2) (5 December 2024, [archived](https://web.archive.org/web/20261228122617/https://github.com/TomWyllie/folkfriend/commit/d1faa842fde4b5383e542980efe94e548e4789b2)). That version was published under [GPL-3.0](https://github.com/TomWyllie/folkfriend/blob/d1faa842fde4b5383e542980efe94e548e4789b2/LICENSE) ([archived](https://web.archive.org/web/20261228122801/https://github.com/TomWyllie/folkfriend/blob/d1faa842fde4b5383e542980efe94e548e4789b2/LICENSE)).
+- On 15 December 2026, FolkFriend [replaced its GPL-3.0 license](https://github.com/TomWyllie/folkfriend/commit/e029e1f7dc04bab8d58daf48a3c88b53ccbc3ed7) with an "All rights reserved" notice ([archived](https://web.archive.org/web/20261228123611/https://github.com/TomWyllie/folkfriend/commit/e029e1f7dc04bab8d58daf48a3c88b53ccbc3ed7.patch)). This does not affect the earlier version this project is based on, which was released under GPL-3.0.
 - This project contains no FolkFriend code published after `d1faa84`, and remains under GPL-3.0.
 - In this repository, `d1faa84` appears as `195bb9f`. An API key was removed from the history, which changed the commit hashes. The code is otherwise the same.
 
