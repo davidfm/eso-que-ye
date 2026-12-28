@@ -22,6 +22,13 @@ class MicService {
         if (store.isRecording()) {
             return;
         }
+
+        // This is the case on ios/chrome, when clicking links from within ios/slack (sometimes), etc.
+        //  Checked before changing the state, so the button can still be used.
+        if (!navigator || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            throw new Error('este navegador no lo permite, prueba a abrir la página en otro');
+        }
+
         store.setSearchState(store.searchStates.RECORDING);
 
         // It's possible for a call to stopRecording to come in whilst we are
@@ -31,13 +38,6 @@ class MicService {
         this.opening = new Promise((resolve) => {
             this.finishOpening = resolve;
         });
-
-
-        // This is the case on ios/chrome, when clicking links from within ios/slack (sometimes), etc.
-        if (!navigator || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            alert('Missing support for navigator.mediaDevices.getUserMedia');
-            throw 'Missing support for navigator.mediaDevices.getUserMedia';
-        }
 
         try {
             this.micStream = await navigator.mediaDevices.getUserMedia(AUDIO_CONSTRAINTS);
