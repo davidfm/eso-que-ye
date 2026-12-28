@@ -2,10 +2,24 @@
 
 import * as Comlink from '@/js/comlink';
 import ffConfig from '@/ffConfig';
-import {get,
-    set
+import {
+    getMany,
+    setMany
 } from 'idb-keyval';
 
+const TUNE_INDEX_METADATA_URL = '/nud-meta.json';
+const TUNE_INDEX_DATA_URL = '/folkfriend-non-user-data.json';
+const TUNE_INDEX_RETRY_MS = 5000;
+
+function isValidMetadata(metadata) {
+    return Boolean(metadata && metadata['v']);
+}
+
+// The WebAssembly module crashes for good if it is given anything else.
+function isValidIndexData(indexData) {
+    return Boolean(indexData && indexData.settings && indexData.aliases &&
+        Object.keys(indexData.settings).length > 0);
+}
 
 class FolkFriendWASMWrapper {
     constructor() {
@@ -38,31 +52,72 @@ class FolkFriendWASMWrapper {
         cb();
     }
 
-    async fetchTuneIndexMetadata() {
-        let url = '/nud-meta.json';
-        let indexData = await fetch(url)
-            .then((response) => response.json())
-            .catch((err) => console.log(err));
-        return indexData;
+    async fetchJSON(url, options) {
+        const response = await fetch(url, options);
+        if (!response.ok) {
+            throw new Error(`${url}: HTTP ${response.status}`);
+        }
+        return response.json();
     }
 
-    async fetchTuneIndexData() {
-        console.time('index-fetch');
+    async fetchTuneIndex(fromNetwork) {
+        // The service worker answers requests for these files with the copies
+        //  it saved when it was installed, which work offline but can be out
+        //  of date. It doesn't recognise them with a query string, so adding
+        //  one gets the published files.
+        const query = fromNetwork ? `?t=${Date.now()}` : '';
+        const options = fromNetwork ? {cache: 'no-store'} : {};
 
-        let url = '/folkfriend-non-user-data.json';
+        // Metadata first: if a new index is published in between, the data is
+        //  newer than its version says and is simply downloaded again.
+        const metadata = await this.fetchJSON(`${TUNE_INDEX_METADATA_URL}${query}`, options);
+        const indexData = await this.fetchJSON(`${TUNE_INDEX_DATA_URL}${query}`, options);
+        if (!isValidMetadata(metadata) || !isValidIndexData(indexData)) {
+            throw new Error('The downloaded tune index is not valid');
+        }
+        return {indexData, metadata};
+    }
 
-        // Fetch
-        let indexData = await fetch(url)
-            .then((response) => response.json())
-            .catch((err) => console.log(err));
+    async fetchFirstTuneIndex() {
+        // There is nothing to search without an index, so keep trying.
+        for (;;) {
+            try {
+                return await this.fetchTuneIndex(false);
+            } catch (e) {
+                console.warn('Could not get the tune index, trying again', e);
+                await new Promise(resolve => setTimeout(resolve, TUNE_INDEX_RETRY_MS));
+            }
+        }
+    }
 
-        const downloadedTuneIndex = {
-            indexData: indexData
-        };
+    async storeTuneIndex({indexData, metadata}) {
+        try {
+            // Both or neither, so the version always matches the data
+            await setMany([
+                ['tuneIndex', {indexData}],
+                ['tuneIndexMetadata', metadata]
+            ]);
+        } catch (e) {
+            // e.g. no space left. The index still works until the app closes.
+            console.warn('Could not store the tune index', e);
+        }
+    }
 
-        console.timeEnd('index-fetch');
-
-        return downloadedTuneIndex;
+    async readStoredTuneIndex() {
+        try {
+            const [tuneIndex, metadata] = await getMany(['tuneIndex', 'tuneIndexMetadata']);
+            // Older versions of the app could store an empty index after a
+            //  failed download. Ignoring it downloads a good one.
+            if (tuneIndex && isValidIndexData(tuneIndex.indexData)) {
+                return {
+                    indexData: tuneIndex.indexData,
+                    metadata: isValidMetadata(metadata) ? metadata : {'v': 0}
+                };
+            }
+        } catch (e) {
+            console.warn('Could not read the stored tune index', e);
+        }
+        return null;
     }
 
     async setupTuneIndex(cb) {
@@ -77,64 +132,37 @@ class FolkFriendWASMWrapper {
         console.time('tune-index-setup');
         console.time('tune-index-load');
 
-        // This will be null if no tune index has been stored.
-        const localTuneIndex = await get('tuneIndex');
-
-        if (typeof localTuneIndex === 'undefined') {
+        let current = await this.readStoredTuneIndex();
+        if (!current) {
             console.debug('No tune index was cached, requesting download');
-
-            const downloadedTuneIndex = await this.fetchTuneIndexData();
-
-            // Load (so the user can start using the application)
-            await this.loadTuneIndex(downloadedTuneIndex);
-            console.timeEnd('tune-index-load');
-
-            // Store the version of this newly downloaded tune index
-            const tuneIndexMetadata = await this.fetchTuneIndexMetadata();
-            await set('tuneIndex', downloadedTuneIndex);
-            await set('tuneIndexMetadata', tuneIndexMetadata);
-
-            analyticsData['days_since_update'] = 0;
-            analyticsData['tune_index_metadata_version'] = tuneIndexMetadata['v'];
+            current = await this.fetchFirstTuneIndex();
             analyticsData['newly_installed'] = true;
-        } else {
-            console.debug('Found cached tune index');
-
-            // Load cached copy
-            await this.loadTuneIndex(localTuneIndex);
-            console.timeEnd('tune-index-load');
-
-            // THEN check the latest version and if we want to upgrade
-            const tuneIndexMetadataRemote = await this.fetchTuneIndexMetadata();
-            let tuneIndexMetadataLocal = await get('tuneIndexMetadata');
-
-            if (typeof tuneIndexMetadataLocal === 'undefined') {
-                // This is a near-impossible state, only reached by people 
-                //  selectively deleting from IndexedDB. As browsers do delete
-                //   from IndexedDB when under storage pressure it's best to
-                //   cover this case and be safe.
-                tuneIndexMetadataLocal = {
-                    'v': 0
-                };
-            }
-
-            const remoteVersion = tuneIndexMetadataRemote['v'];
-            const localVersion = tuneIndexMetadataLocal['v'];
-            const hasUpdate = remoteVersion !== localVersion;
-            console.debug(`Tune index remote: ${remoteVersion}, local: ${localVersion}`);
-
-            if (hasUpdate) {
-                console.debug('Upgrading tune index');
-                const downloadedTuneIndex = await this.fetchTuneIndexData();
-                await set('tuneIndex', downloadedTuneIndex);
-                await set('tuneIndexMetadata', tuneIndexMetadataRemote);
-                analyticsData['days_since_update'] = 0;
-                analyticsData['tune_index_metadata_version'] = tuneIndexMetadataRemote['v'];
-                analyticsData['newly_updated'] = true;
-            } else {
-                analyticsData['tune_index_metadata_version'] = tuneIndexMetadataLocal['v'];
-            }
+            analyticsData['days_since_update'] = 0;
+            await this.storeTuneIndex(current);
         }
+
+        // Load (so the user can start using the application)
+        await this.loadTuneIndex(current);
+        console.timeEnd('tune-index-load');
+
+        // THEN check the latest version and upgrade, also what is loaded now.
+        //  If anything fails (e.g. offline), keep the index we have.
+        try {
+            const remote = await this.fetchJSON(
+                `${TUNE_INDEX_METADATA_URL}?t=${Date.now()}`, {cache: 'no-store'});
+            console.debug(`Tune index remote: ${remote['v']}, local: ${current.metadata['v']}`);
+            if (isValidMetadata(remote) && remote['v'] !== current.metadata['v']) {
+                console.debug('Upgrading tune index');
+                current = await this.fetchTuneIndex(true);
+                await this.loadTuneIndex(current);
+                await this.storeTuneIndex(current);
+                analyticsData['newly_updated'] = true;
+                analyticsData['days_since_update'] = 0;
+            }
+        } catch (e) {
+            console.warn('Could not update the tune index', e);
+        }
+        analyticsData['tune_index_metadata_version'] = current.metadata['v'];
 
         console.timeEnd('tune-index-setup');
 
