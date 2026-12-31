@@ -57,6 +57,12 @@ mise run dev        # starts at http://localhost:8080
 mise run build      # output in app/dist/
 ```
 
+Set `SOURCE_COMMIT` to the full commit hash to link the help page to the exact source of that build.
+
+### Deployment
+
+Pushing to this repository doesn't deploy anything. A separate private repository holds the deployment configuration and builds a chosen commit of this one with the scripts above.
+
 ---
 
 ## Repository structure

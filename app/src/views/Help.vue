@@ -29,7 +29,8 @@
             </p>
             <p>
                 Este proyecto está licenciado bajo <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank">GPL-3.0</a>.
-                El código fuente está disponible en <a href="https://github.com/davidfm/eso-que-ye" target="_blank">GitHub</a>.
+                El código fuente está disponible en <a href="https://github.com/davidfm/eso-que-ye" target="_blank">GitHub</a><span v-if="sourceCommit">
+                    (<a :href="`https://github.com/davidfm/eso-que-ye/tree/${sourceCommit}`" target="_blank">código exacto de esta versión</a>)</span>.
             </p>
         </v-card>
         <p class="AppInfo">
@@ -68,6 +69,7 @@ export default {
         },
         isStableRelease: utils.isStableRelease(),
         appVersion: process.env.PACKAGE_VERSION,
+        sourceCommit: process.env.SOURCE_COMMIT,
         year: new Date().getFullYear(),
         tuneIndexVersion: '...',
     }),

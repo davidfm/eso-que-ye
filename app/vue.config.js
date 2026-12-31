@@ -7,10 +7,12 @@ module.exports = {
     transpileDependencies: ['vuetify'],
     configureWebpack: {
         plugins: [
-            // This is just to pull the version from package.json into ffConfig.js
+            // This is just to pull the version from package.json into ffConfig.js,
+            //  and the commit being built (if known) into the help page
             new webpack.DefinePlugin({
                 'process.env': {
                     PACKAGE_VERSION: '"' + version + '"',
+                    SOURCE_COMMIT: JSON.stringify(process.env.SOURCE_COMMIT || ''),
                 },
             }),
         ],
