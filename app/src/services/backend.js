@@ -35,13 +35,11 @@ class FFBackend {
     }
 
     async setupTuneIndex() {
-        const analyticsData = await new Promise(resolve => {
-            this.folkfriendWorker.setupTuneIndex(Comlink.proxy(analyticsData => {
-                resolve(analyticsData);
+        store.state.tuneIndexVersion = await new Promise(resolve => {
+            this.folkfriendWorker.setupTuneIndex(Comlink.proxy(version => {
+                resolve(version);
             }));
         });
-        store.state.tuneIndexVersion = analyticsData.tune_index_metadata_version;
-        store.logAnalyticsEvent('tune_index_init', analyticsData).then();
     }
 
     async setSampleRate(sampleRate) {
@@ -127,17 +125,9 @@ class FFBackend {
     }
 
     async submitFilledBuffer() {
-        let t0 = performance.now();
         const contour = await this.transcribePCMBuffer();
-        let tEnd = performance.now();
 
         console.debug('contour', contour);
-
-        store.logAnalyticsEvent('transcription', {
-            'wall_time': tEnd - t0,
-            'contour': contour,
-            'contour_length': contour.length,
-        }).then();
 
         try {
             let errorMsg = JSON.parse(contour)['error'];
@@ -160,19 +150,11 @@ class FFBackend {
         const doQuery = !store.userSettings.advancedMode;
 
         if (doQuery) {
-            let t0 = performance.now();
             const queryResults = await this.runTranscriptionQuery(contour);
-            let tEnd = performance.now();
 
             const highestScore = (queryResults[0] || {
                 score: 0
             }).score;
-
-            store.logAnalyticsEvent('transcription_query', {
-                'wall_time': tEnd - t0,
-                'query_length': contour.length,
-                'highest_score': highestScore,
-            }).then();
 
             // No point proceeding if not a single sensible note was found...
             if (highestScore === 0) {

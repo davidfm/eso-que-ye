@@ -124,11 +124,6 @@ class FolkFriendWASMWrapper {
         // This is the entry point, run every application start, for
         //  loading in the tune index ASAP and also maintaining an up-to-date
         //  offline copy.
-        let t0 = performance.now();
-        let analyticsData = {
-            'newly_installed': false,
-            'newly_updated': false
-        };
         console.time('tune-index-setup');
         console.time('tune-index-load');
 
@@ -136,8 +131,6 @@ class FolkFriendWASMWrapper {
         if (!current) {
             console.debug('No tune index was cached, requesting download');
             current = await this.fetchFirstTuneIndex();
-            analyticsData['newly_installed'] = true;
-            analyticsData['days_since_update'] = 0;
             await this.storeTuneIndex(current);
         }
 
@@ -156,20 +149,14 @@ class FolkFriendWASMWrapper {
                 current = await this.fetchTuneIndex(true);
                 await this.loadTuneIndex(current);
                 await this.storeTuneIndex(current);
-                analyticsData['newly_updated'] = true;
-                analyticsData['days_since_update'] = 0;
             }
         } catch (e) {
             console.warn('Could not update the tune index', e);
         }
-        analyticsData['tune_index_metadata_version'] = current.metadata['v'];
 
         console.timeEnd('tune-index-setup');
 
-        let tEnd = performance.now();
-        analyticsData['wall_time'] = tEnd - t0;
-
-        cb(analyticsData);
+        cb(current.metadata['v']);
     }
 
     async loadTuneIndex(tuneIndex) {
