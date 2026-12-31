@@ -84,7 +84,7 @@ fn process_audio_files(ff: FolkFriend, input: String, with_transcription_query: 
         bar.set_message("Processing audio files");
         bar.set_style(ProgressStyle::default_bar().template(
             "[{msg} {elapsed_precise}]  {wide_bar}  {pos}/{len}  [{per_sec}, ETA {eta_precise}]",
-        ));
+        ).unwrap());
         progress = Some(bar);
     }
 

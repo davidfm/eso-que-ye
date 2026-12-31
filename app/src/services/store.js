@@ -5,9 +5,6 @@ import eventBus from '@/eventBus.js';
 import {get,
     set
 } from 'idb-keyval';
-import {
-    logEvent
-} from 'firebase/analytics';
 
 // TODO load from local storage or similar
 const USER_SETTING_DEFAULTS = {
@@ -35,11 +32,6 @@ class Store {
 
         this.userSettings = JSON.parse(localStorage.getItem('userSettings')) || USER_SETTING_DEFAULTS;
         this.searchState = this.searchStates.READY;
-
-        this.analytics = null;
-        this.analyticsLoaded = new Promise(resolve => {
-            this.setAnalyticsLoaded = resolve;
-        });
     }
 
     async updateUserSettings(userSettings) {
@@ -72,19 +64,6 @@ class Store {
         historyItems = historyItems.slice(0, 100);
 
         await set('historyItems', historyItems);
-    }
-
-    loadAnalytics(analytics) {
-        this.analytics = analytics;
-        this.setAnalyticsLoaded();
-    }
-
-    async logAnalyticsEvent(eventLabel, eventData) {
-        await this.analyticsLoaded;
-        if (process.env.NODE_ENV === 'production') {
-            console.debug('EVENT LOGGED', eventLabel);
-            logEvent(this.analytics, eventLabel, eventData);
-        }
     }
 
     isReady() {
